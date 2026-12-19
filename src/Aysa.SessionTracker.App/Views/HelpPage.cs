@@ -38,8 +38,10 @@ internal static class HelpPage
                     result.Text = $"You have the latest version ({version}).";
                     break;
                 case UpdateCheckResult.Available:
-                    result.Foreground = B(Info);
-                    result.Text = $"New version {host.Updates.Available?.Display} is available.";
+                    result.Foreground = B(host.Updates.Available is { CurrentWithdrawn: true } ? Orange : Info);
+                    result.Text = host.Updates.Available is { CurrentWithdrawn: true } w
+                        ? $"Version {version} has a known problem. Please install {w.Display}."
+                        : $"New version {host.Updates.Available?.Display} is available.";
                     openSite.IsVisible = true;
                     break;
                 default:
@@ -100,7 +102,8 @@ internal static class HelpPage
                 "**Mini mode** is a slim always-on-top strip. Open it with the strip button at the top right; double-click it to return. Drag it anywhere.",
                 "Closing the window keeps the app running in the tray. Right-click the tray icon for Show, Mini mode, Settings and Exit.",
                 "Settings → General → **Start with Windows** (on Mac: **Start at login**), optionally straight to mini mode or the tray (menu bar on Mac).",
-                "Settings → General → **Export / Import** copies all your settings to another PC."),
+                "Settings → General → **Export / Import** copies all your settings to another PC.",
+                "Settings → General → **Theme**: Dark, Light, or **Match system** (follows the light/dark setting of Windows or macOS)."),
             Topic("Time zones and daylight saving",
                 "All times use your computer's time-zone data, so DST changes in the US, UK and Australia are handled automatically. A banner warns you 7 days before an offset between your clocks changes."),
             Topic("Settings lists",
@@ -108,7 +111,8 @@ internal static class HelpPage
             Topic("Problems?",
                 "The app keeps a log file (start-up, news feed, alarms, sounds, errors). Settings → General → **Open log folder**, and send aysa.log with your report to **info@aysatrade.ir**.",
                 "Downloads, new versions and the install guide: **aysatrade.ir/session-tracker** (also in the tray menu → Website).",
-                "When a newer version is published, a blue bar at the top of the main window says so; **Open website** takes you to the download. Nothing is downloaded or installed by itself. Switch it off in Settings → General."),
+                "When a newer version is published, a blue bar at the top of the main window says so; **Open website** takes you to the download. Nothing is downloaded or installed by itself. Switch it off in Settings → General.",
+                "If the version you run is withdrawn because of a known problem, the bar turns **orange** and names the version to install instead."),
             Topic("Keyboard",
                 "**F1** opens this help window. **Esc** closes Help, or Settings (it asks first if you changed something)."));
         return p;

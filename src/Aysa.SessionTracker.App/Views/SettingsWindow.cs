@@ -44,7 +44,7 @@ public sealed class SettingsWindow : Window
 
         var navPanel = new Border
         {
-            Background = B("#10151C"), BorderBrush = B(Line), BorderThickness = new Thickness(0, 0, 1, 0), Padding = new Thickness(10, 18), Width = 190,
+            Background = B(SidebarBg), BorderBrush = B(Line), BorderThickness = new Thickness(0, 0, 1, 0), Padding = new Thickness(10, 18), Width = 190,
             Child = _nav,
         };
         var footer = new DockPanel { Margin = new Thickness(22, 12) };
@@ -122,7 +122,7 @@ public sealed class SettingsWindow : Window
         {
             Content = title, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
             Padding = new Thickness(12, 9), CornerRadius = new CornerRadius(8), FontSize = 13,
-            Background = active ? B("#1C2633") : Brushes.Transparent, Foreground = B(active ? Ui.Text : Text2),
+            Background = active ? B(NavActive) : Brushes.Transparent, Foreground = B(active ? Ui.Text : Text2),
             FontWeight = active ? FontWeight.SemiBold : FontWeight.Normal,
         };
         b.Click += (_, _) => { if (id == "help") _host.ShowHelp(); else Navigate(id); };
@@ -154,6 +154,8 @@ public sealed class SettingsWindow : Window
                 Combo([(StartMode.Normal, "Main window"), (StartMode.Mini, "Mini mode"), (StartMode.Tray, "Tray only")], g.StartMode, v => g.StartMode = v)),
             SettingRow("Closing the window keeps the app in the tray", "Alarms keep working. Exit from the tray menu.", Switch(g.CloseToTray, v => g.CloseToTray = v)),
             SettingRow("Keep the main window on top", null, Switch(g.MainAlwaysOnTop, v => g.MainAlwaysOnTop = v)),
+            SettingRow("Theme", OperatingSystem.IsMacOS() ? "\"Match system\" follows Light or Dark in System Settings → Appearance." : "\"Match system\" follows Light or Dark in Windows Settings → Personalization → Colors.",
+                Combo([(AppTheme.Dark, "Dark"), (AppTheme.Light, "Light"), (AppTheme.System, "Match system")], g.Theme, v => g.Theme = v)),
             SettingRow("Show seconds", null, Switch(g.ShowSeconds, v => g.ShowSeconds = v)),
             SettingRow("Check for new versions", "Every 6 hours the app reads the version number from aysatrade.ir and shows a bar when a newer version exists. It never downloads or installs anything.",
                 Switch(g.CheckForUpdates, v => g.CheckForUpdates = v))));

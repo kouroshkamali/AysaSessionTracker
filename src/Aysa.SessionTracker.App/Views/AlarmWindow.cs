@@ -20,9 +20,9 @@ public sealed class AlarmWindow : Window
     private readonly Border _box;
 
     /// <summary>Missed alarms: amber/orange, distinct from a ringing alarm (gold) and from errors (red).</summary>
-    public static readonly Color MissedOrange = Color.Parse("#FF9F43");
-    private static readonly Color MissedBg = Color.Parse("#241707");
-    private static readonly Color MissedFlashBg = Color.Parse("#5C3510");
+    public static Color MissedOrange => Orange;
+    private static Color MissedBg => OrangeBg;
+    private static Color MissedFlashBg => OrangeFlashBg;
 
     public bool Missed { get; }
     public bool IsSounding { get; private set; }
@@ -60,9 +60,9 @@ public sealed class AlarmWindow : Window
         Content = _box = new Border
         {
             Padding = new Thickness(20, 18),
-            BorderBrush = B(missed ? MissedOrange : Color.Parse("#5A4A12")),
+            BorderBrush = B(missed ? MissedOrange : ActiveBorder),
             BorderThickness = new Thickness(missed ? 2 : 1),
-            Background = B(missed ? MissedBg : Color.Parse("#17150C")),
+            Background = B(missed ? MissedBg : AlarmBg),
             Child = Col(12, Row(12, LogoImage(40), Col(2, title, time)), detail, buttons),
         };
 

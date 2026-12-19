@@ -1,4 +1,4 @@
-Aysa Session Tracker 1.3.3 (macOS 13 or newer, Apple Silicon and Intel) - free
+Aysa Session Tracker 1.3.4 (macOS 13 or newer, Apple Silicon and Intel) - free
 
 REQUIREMENT
   .NET 10 Runtime for macOS (free, from Microsoft). One-time install.

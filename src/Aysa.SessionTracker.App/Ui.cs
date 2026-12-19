@@ -8,30 +8,101 @@ using Avalonia.Platform;
 
 namespace Aysa.SessionTracker.App;
 
-/// <summary>Colours, fonts and small UI builders shared by every window (dark theme from the mockups).</summary>
+/// <summary>One colour set of the app. <see cref="Ui.Dark"/> is the original look from the mockups.</summary>
+public sealed record Palette(
+    bool IsLight,
+    string Bg, string PanelBg, string PanelHomeBg, string Line, string LineStrong, string Lane,
+    string Text, string Text2, string Muted, string Muted2, string Accent, string Link,
+    string Gold, string GoldLabel, string NowLine,
+    string Warn, string WarnBg, string WarnBorder, string Info, string InfoBg, string InfoBorder,
+    string Orange, string OrangeBg, string OrangeBorder, string OrangeFlashBg,
+    string ButtonBg, string AlarmBg, string ActiveBg, string ActiveBorder, string ClosedBg, string ClosedBorder, string HomeBorder,
+    string PinOnBg, string PinOnBorder, string PinOnIcon, string SidebarBg, string NavActive, string NewsOffline,
+    string TimelineLabel, string GreyFill, string ImpactMedium, string ImpactLow);
+
+/// <summary>Colours, fonts and small UI builders shared by every window. Colours come from the active <see cref="Palette"/>;
+/// windows read them when they are built, so a theme change rebuilds the open windows (AppHost.ApplyTheme).</summary>
 public static class Ui
 {
-    public static readonly Color Bg = Color.Parse("#0B0E13");
-    public static readonly Color PanelBg = Color.Parse("#131820");
-    public static readonly Color PanelHomeBg = Color.Parse("#16202C");
-    public static readonly Color Line = Color.Parse("#232B36");
-    public static readonly Color LineStrong = Color.Parse("#2A333F");
-    public static readonly Color Lane = Color.Parse("#1B212B");
-    public static readonly Color Text = Color.Parse("#E6EDF3");
-    public static readonly Color Text2 = Color.Parse("#C9D1D9");
-    public static readonly Color Muted = Color.Parse("#AAB4C0");
-    public static readonly Color Muted2 = Color.Parse("#8B949E");
-    public static readonly Color Accent = Color.Parse("#3E7BEF");
-    public static readonly Color Link = Color.Parse("#8AB4F8");
-    public static readonly Color Gold = Color.Parse("#FFD95A");
-    public static readonly Color GoldLabel = Color.Parse("#E8C547");
-    public static readonly Color NowLine = Color.Parse("#FF6B6B");
-    public static readonly Color Warn = Color.Parse("#FFB4B4");
-    public static readonly Color WarnBg = Color.Parse("#2A1416");
-    public static readonly Color WarnBorder = Color.Parse("#6B2A2E");
-    public static readonly Color Info = Color.Parse("#8AB4F8");
-    public static readonly Color InfoBg = Color.Parse("#14202E");
-    public static readonly Color InfoBorder = Color.Parse("#2E4A6B");
+    public static readonly Palette Dark = new(false,
+        "#0B0E13", "#131820", "#16202C", "#232B36", "#2A333F", "#1B212B",
+        "#E6EDF3", "#C9D1D9", "#AAB4C0", "#8B949E", "#3E7BEF", "#8AB4F8",
+        "#FFD95A", "#E8C547", "#FF6B6B",
+        "#FFB4B4", "#2A1416", "#6B2A2E", "#8AB4F8", "#14202E", "#2E4A6B",
+        "#FF9F43", "#241707", "#7A4A14", "#5C3510",
+        "#171D26", "#17150C", "#1E1B10", "#5A4A12", "#161B22", "#3A4350", "#3B4A5E",
+        "#24406A", "#3E6AA8", "#FFFFFF", "#10151C", "#1C2633", "#FF8A8A",
+        "#A7B0BA", "#262C35", "#F5A524", "#E6D36B");
+
+    public static readonly Palette Light = new(true,
+        "#F3F5F8", "#FFFFFF", "#EDF4FD", "#D9DEE5", "#C5CDD7", "#E8ECF1",
+        "#141A22", "#28313C", "#4A5561", "#636E7A", "#2F6FE4", "#1C5BC8",
+        "#9C7200", "#8A6500", "#E03E44",
+        "#B3261E", "#FDECEB", "#F0B6B2", "#1C5BC8", "#EAF2FD", "#B4CBEF",
+        "#B85C00", "#FFF2E2", "#F0BE85", "#FFD9AD",
+        "#FFFFFF", "#FFF9E8", "#FFF7DD", "#E0C25E", "#ECEFF3", "#C3CAD3", "#9DB8DE",
+        "#D5E3FB", "#7FA3DE", "#1C5BC8", "#E9EDF2", "#DCE6F3", "#C62828",
+        "#56616D", "#D8DDE4", "#D98300", "#A88F00");
+
+    public static Palette P { get; private set; } = Dark;
+
+    /// <summary>Switches the colour set. Only windows built afterwards use it.</summary>
+    public static void SetPalette(Palette p) => P = p;
+
+    private static Color C(string hex) => Color.Parse(hex);
+    public static Color Bg => C(P.Bg);
+    public static Color PanelBg => C(P.PanelBg);
+    public static Color PanelHomeBg => C(P.PanelHomeBg);
+    public static Color Line => C(P.Line);
+    public static Color LineStrong => C(P.LineStrong);
+    public static Color Lane => C(P.Lane);
+    public static Color Text => C(P.Text);
+    public static Color Text2 => C(P.Text2);
+    public static Color Muted => C(P.Muted);
+    public static Color Muted2 => C(P.Muted2);
+    public static Color Accent => C(P.Accent);
+    public static Color Link => C(P.Link);
+    public static Color Gold => C(P.Gold);
+    public static Color GoldLabel => C(P.GoldLabel);
+    public static Color NowLine => C(P.NowLine);
+    public static Color Warn => C(P.Warn);
+    public static Color WarnBg => C(P.WarnBg);
+    public static Color WarnBorder => C(P.WarnBorder);
+    public static Color Info => C(P.Info);
+    public static Color InfoBg => C(P.InfoBg);
+    public static Color InfoBorder => C(P.InfoBorder);
+    /// <summary>Orange warnings: missed alarm, withdrawn version.</summary>
+    public static Color Orange => C(P.Orange);
+    public static Color OrangeBg => C(P.OrangeBg);
+    public static Color OrangeBorder => C(P.OrangeBorder);
+    public static Color OrangeFlashBg => C(P.OrangeFlashBg);
+    public static Color ButtonBg => C(P.ButtonBg);
+    /// <summary>Background and border of an active key range (countdown cards, alarm popup).</summary>
+    public static Color ActiveBg => C(P.ActiveBg);
+    public static Color ActiveBorder => C(P.ActiveBorder);
+    /// <summary>Background of the ringing-alarm bar and popup.</summary>
+    public static Color AlarmBg => C(P.AlarmBg);
+    public static Color ClosedBg => C(P.ClosedBg);
+    public static Color ClosedBorder => C(P.ClosedBorder);
+    public static Color HomeBorder => C(P.HomeBorder);
+    public static Color PinOnBg => C(P.PinOnBg);
+    public static Color PinOnBorder => C(P.PinOnBorder);
+    public static Color PinOnIcon => C(P.PinOnIcon);
+    public static Color SidebarBg => C(P.SidebarBg);
+    public static Color NavActive => C(P.NavActive);
+    public static Color NewsOffline => C(P.NewsOffline);
+    public static Color TimelineLabel => C(P.TimelineLabel);
+    /// <summary>Closed/greyed timeline segments (the model marks them with TimelineBuilder.GreyFill).</summary>
+    public static Color GreyFill => C(P.GreyFill);
+    /// <summary>Dark text on bright session/range colours, in both themes.</summary>
+    public static readonly Color Ink = Color.Parse("#14110A");
+    /// <summary>Labels on active timeline segments (the dark theme's background colour, in both themes).</summary>
+    public static readonly Color SegmentInk = Color.Parse("#0B0E13");
+
+    /// <summary>A session/range colour used as text: as is on dark, darkened on light so pale colours stay readable.</summary>
+    public static Color TextTint(Color c) => !P.IsLight ? c
+        : Color.FromRgb((byte)(c.R * 0.55), (byte)(c.G * 0.55), (byte)(c.B * 0.55));
+    public static Color TextTint(string hex) => TextTint(Color.Parse(hex));
 
     public static IBrush B(Color c) => new SolidColorBrush(c);
     public static IBrush B(string hex) => new SolidColorBrush(Color.Parse(hex));
@@ -48,6 +119,7 @@ public static class Ui
     public static void Apply(Application app)
     {
         app.Resources["SystemAccentColor"] = Accent;
+        app.RequestedThemeVariant = P.IsLight ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark;
         app.Resources["ControlContentThemeFontSize"] = 13.0;
     }
 
@@ -141,7 +213,7 @@ public static class Ui
             Height = size,
             Padding = new Thickness(0),
             CornerRadius = new CornerRadius(8),
-            Background = B("#171D26"),
+            Background = B(ButtonBg),
             BorderBrush = B(LineStrong),
             BorderThickness = new Thickness(1),
             Content = Icon(icon, size * 0.48),
@@ -171,7 +243,7 @@ public static class Ui
         var b = new Button
         {
             Content = text, Height = 36, Padding = new Thickness(14, 0), CornerRadius = new CornerRadius(8),
-            Background = B("#171D26"), BorderBrush = B(LineStrong), BorderThickness = new Thickness(1),
+            Background = B(ButtonBg), BorderBrush = B(LineStrong), BorderThickness = new Thickness(1),
             Foreground = B(Text), FontWeight = FontWeight.SemiBold, VerticalContentAlignment = VerticalAlignment.Center,
         };
         b.Click += (_, _) => onClick();
@@ -203,8 +275,8 @@ public static class Ui
     public static Color ImpactColor(Aysa.SessionTracker.Core.Model.Impact i) => i switch
     {
         Aysa.SessionTracker.Core.Model.Impact.High => NowLine,
-        Aysa.SessionTracker.Core.Model.Impact.Medium => Color.Parse("#F5A524"),
-        Aysa.SessionTracker.Core.Model.Impact.Low => Color.Parse("#E6D36B"),
+        Aysa.SessionTracker.Core.Model.Impact.Medium => C(P.ImpactMedium),
+        Aysa.SessionTracker.Core.Model.Impact.Low => C(P.ImpactLow),
         _ => Muted2,
     };
 

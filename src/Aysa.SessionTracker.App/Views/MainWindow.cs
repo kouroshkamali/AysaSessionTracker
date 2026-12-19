@@ -41,11 +41,12 @@ public sealed class MainWindow : Window
     private Button _pin = null!;
     private readonly TextBlock _updateText = T("", 13, FontWeight.SemiBold, Info);
     private Border _updateBanner = null!;
+    private Avalonia.Controls.Shapes.Path _updateIcon = null!;
     private Border _alarmBanner = null!;
     private readonly TextBlock _feedText = T("Connection to Forex Factory lost", 13, FontWeight.SemiBold, Warn);
     private readonly Border _frame = new() { BorderThickness = new Thickness(3), BorderBrush = Brushes.Transparent };
     private readonly Border _rangeBadge;
-    private readonly TextBlock _rangeBadgeText = T("", 12, FontWeight.Bold, Color.Parse("#14110A"));
+    private readonly TextBlock _rangeBadgeText = T("", 12, FontWeight.Bold, Ink);
 
     public MainWindow(AppHost host)
     {
@@ -82,7 +83,8 @@ public sealed class MainWindow : Window
         var updateRow = new DockPanel();
         DockPanel.SetDock(closeUpdate, Dock.Right);
         updateRow.Children.Add(closeUpdate);
-        updateRow.Children.Add(Row(10, Icon(Icons.Refresh, 16, Info), _updateText, openSite));
+        _updateIcon = Icon(Icons.Refresh, 16, Info);
+        updateRow.Children.Add(Row(10, _updateIcon, _updateText, openSite));
         // Alarm sounding: a Stop button that always works, even if the alarm popup is hidden or off-screen.
         var stopRow = new DockPanel();
         var stopBtn = PrimaryButton("Stop alarm", host.StopAlarms);
@@ -91,7 +93,7 @@ public sealed class MainWindow : Window
         stopRow.Children.Add(Row(10, Icon(Icons.Clock, 16, Gold), new TextBlock { Text = "Alarm ringing", FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = B(Gold), VerticalAlignment = VerticalAlignment.Center }));
         _alarmBanner = new Border
         {
-            Background = B("#17150C"), BorderBrush = B("#5A4A12"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
+            Background = B(AlarmBg), BorderBrush = B(ActiveBorder), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
             Padding = new Thickness(14, 6), IsVisible = false, Child = stopRow,
         };
 
@@ -109,7 +111,7 @@ public sealed class MainWindow : Window
         }
 
         // Timeline card
-        _closedSwatch = new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(2), Background = B(TimelineBuilder.GreyFill), BorderBrush = B("#3A4350"), BorderThickness = new Thickness(1) };
+        _closedSwatch = new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(2), Background = B(GreyFill), BorderBrush = B(ClosedBorder), BorderThickness = new Thickness(1) };
         _legend = Row(14,
             Row(6, new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(2), Background = new SolidColorBrush(Gold, 0.35), BorderBrush = B(Gold), BorderThickness = new Thickness(1) }, T("Key range", 12, color: Muted)),
             Row(6, new Border { Width = 2, Height = 12, Background = B(NowLine) }, T("Now", 12, color: Muted)),
@@ -190,10 +192,10 @@ public sealed class MainWindow : Window
     private void UpdatePin()
     {
         var on = Topmost;
-        _pin.Background = B(on ? Color.Parse("#24406A") : Color.Parse("#171D26"));
-        _pin.BorderBrush = B(on ? Color.Parse("#3E6AA8") : LineStrong);
+        _pin.Background = B(on ? PinOnBg : ButtonBg);
+        _pin.BorderBrush = B(on ? PinOnBorder : LineStrong);
         var icon = Icon(Icons.Pin, 17, on ? Colors.White : Text2);
-        if (on) icon.Fill = Brushes.White;
+        if (on) icon.Fill = B(PinOnIcon);
         _pin.Content = icon;
         var tip = on ? "Pinned on top · click to unpin" : "Pin on top";
         ToolTip.SetTip(_pin, tip);
@@ -275,7 +277,7 @@ public sealed class MainWindow : Window
             _rangeBadge.Background = B(color);
             // Readable text on any range colour: dark on light colours, white on dark ones.
             var lum = 0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B;
-            _rangeBadgeText.Foreground = B(lum > 140 ? Color.Parse("#14110A") : Colors.White);
+            _rangeBadgeText.Foreground = B(lum > 140 ? Ink : Colors.White);
             _rangeBadgeText.Text = $"{rc.Name} · ends {TimeZones.ToZone(range.Span.End, home.ZoneId):HH:mm}";
             _rangeBadge.IsVisible = !_narrow; // no room next to the title in the narrow layout; the frame still shows
         }
@@ -290,7 +292,20 @@ public sealed class MainWindow : Window
         var bannersBefore = (_alarmBanner.IsVisible, _updateBanner.IsVisible, _feedBanner.IsVisible, _dstBanner.IsVisible);
         _alarmBanner.IsVisible = _host.AlarmSounding;
         _updateBanner.IsVisible = s.General.CheckForUpdates && upd is not null && upd.Display != s.General.DismissedUpdateVersion;
-        if (upd is not null) _updateText.Text = $"New version {upd.Display} is available";
+        if (upd is not null)
+        {
+            // Withdrawn version (known problem): orange warning, owner's choice 2026-12-19; a normal update stays blue.
+            var w = upd.CurrentWithdrawn;
+            _updateBanner.Background = B(w ? OrangeBg : InfoBg);
+            _updateBanner.BorderBrush = B(w ? OrangeBorder : InfoBorder);
+            _updateText.Foreground = B(w ? Orange : Info);
+            _updateIcon.Stroke = B(w ? Orange : Info);
+            _updateIcon.Data = Geometry.Parse(w ? Icons.Warning : Icons.Refresh);
+        }
+        if (upd is not null)
+            _updateText.Text = upd.CurrentWithdrawn
+                ? $"Version {_host.Updates.CurrentDisplay} has a known problem. Please install {upd.Display}"
+                : $"New version {upd.Display} is available";
         _feedBanner.IsVisible = s.News.Enabled && _host.News.Status == FeedStatus.Offline;
         _feedText.Text = FeedProblemText(_host.News, s.News);
         var zones = s.Clocks.Select(c => (c.ZoneId, c.Label)).Append((TimeZones.NewYork, "New York"));
@@ -347,7 +362,7 @@ public sealed class MainWindow : Window
             _ when _host.News.LastSuccessUtc is { } t => $"cached {TimeZones.ToZone(t, home.ZoneId):ddd HH:mm}",
             _ => "loading…",
         };
-        _newsStatus.Foreground = B(_host.News.Status == FeedStatus.Offline ? Color.Parse("#FF8A8A") : Muted2);
+        _newsStatus.Foreground = B(_host.News.Status == FeedStatus.Offline ? NewsOffline : Muted2);
         _newsList.Children.Clear();
         if (!ns.Enabled) { _newsList.Children.Add(T("News is turned off in Settings", 13, color: Muted)); return; }
         var dayStart = TimeZones.FromLocal(DateOnly.FromDateTime(TimeZones.ToZone(now, home.ZoneId).DateTime), TimeOnly.MinValue, home.ZoneId);
@@ -429,7 +444,7 @@ public sealed class MainWindow : Window
             var time = new StackPanel { Orientation = Orientation.Horizontal };
             _sec.VerticalAlignment = VerticalAlignment.Bottom; _sec.Margin = new Thickness(0, 0, 0, 3);
             time.Children.Add(_hm); time.Children.Add(_sec);
-            Root = Card(Col(6, top, time, _info), new Thickness(16, 14), c.IsHome ? PanelHomeBg : PanelBg, c.IsHome ? Color.Parse("#3B4A5E") : Ui.Line);
+            Root = Card(Col(6, top, time, _info), new Thickness(16, 14), c.IsHome ? PanelHomeBg : PanelBg, c.IsHome ? HomeBorder : Ui.Line);
             Root.Margin = new Thickness(0, 0, 12, 12);
         }
 
@@ -446,7 +461,7 @@ public sealed class MainWindow : Window
             {
                 var open = clock.IsSessionOpen(sid, now);
                 _pill.Text = open ? "● OPEN" : "○ CLOSED";
-                _pill.Foreground = B(open ? Color.Parse(ses.Color) : Muted2);
+                _pill.Foreground = B(open ? TextTint(ses.Color) : Muted2);
             }
             else _pill.Text = "";
         }
@@ -476,12 +491,12 @@ public sealed class MainWindow : Window
             _title.Text = c.Title;
             _caption.Text = c.Caption;
             _value.Text = Hms(c.Remaining);
-            var color = Color.Parse(c.Color);
+            var color = TextTint(c.Color);
             _title.Foreground = B(c.Kind == TradingClock.CountdownKind.KeyRangeActive ? GoldLabel : color);
             var active = c.Kind == TradingClock.CountdownKind.KeyRangeActive;
             _value.Foreground = B(active ? Gold : Text);
-            Root.Background = B(active ? Color.Parse("#1E1B10") : c.Kind == TradingClock.CountdownKind.MarketClosed ? Color.Parse("#161B22") : PanelBg);
-            Root.BorderBrush = B(active ? Color.Parse("#5A4A12") : c.Kind == TradingClock.CountdownKind.MarketClosed ? Color.Parse("#3A4350") : Ui.Line);
+            Root.Background = B(active ? ActiveBg : c.Kind == TradingClock.CountdownKind.MarketClosed ? ClosedBg : PanelBg);
+            Root.BorderBrush = B(active ? ActiveBorder : c.Kind == TradingClock.CountdownKind.MarketClosed ? ClosedBorder : Ui.Line);
         }
     }
 }

@@ -43,7 +43,7 @@ public sealed class MiniWindow : Window
 
         _cdBox = new Border
         {
-            Padding = new Thickness(10, 6), CornerRadius = new CornerRadius(8), Background = B("#1E1B10"), BorderBrush = B("#5A4A12"), BorderThickness = new Thickness(1),
+            Padding = new Thickness(10, 6), CornerRadius = new CornerRadius(8), Background = B(ActiveBg), BorderBrush = B(ActiveBorder), BorderThickness = new Thickness(1),
             Child = Row(8, _cdLabel, _cdValue),
         };
         _feedDot = new Border { Child = Icon(Icons.Warning, 14, Warn), IsVisible = false };
@@ -102,7 +102,7 @@ public sealed class MiniWindow : Window
         {
             var t = Num("", 13, FontWeight.Normal, Text2);
             var color = c.SessionId is { } sid && _host.Settings.Sessions.FirstOrDefault(s => s.Id == sid) is { } s ? s.Color : "#8B949E";
-            _others.Children.Add(Row(4, T(Short(c.Label), 13, FontWeight.SemiBold, Color.Parse(color)), t));
+            _others.Children.Add(Row(4, T(Short(c.Label), 13, FontWeight.SemiBold, TextTint(color)), t));
             _otherClocks.Add((c, t));
         }
     }
@@ -138,8 +138,8 @@ public sealed class MiniWindow : Window
             };
             _cdValue.Text = Hms(cd.Remaining);
             var active = cd.Kind == TradingClock.CountdownKind.KeyRangeActive;
-            _cdBox.Background = B(active ? Color.Parse("#1E1B10") : PanelBg);
-            _cdBox.BorderBrush = B(active ? Color.Parse("#5A4A12") : LineStrong);
+            _cdBox.Background = B(active ? ActiveBg : PanelBg);
+            _cdBox.BorderBrush = B(active ? ActiveBorder : LineStrong);
             _cdLabel.Foreground = B(active ? GoldLabel : Muted);
             _cdValue.Foreground = B(active ? Gold : Text);
         }

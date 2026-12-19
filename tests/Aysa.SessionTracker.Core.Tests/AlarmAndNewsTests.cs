@@ -279,6 +279,19 @@ public class SessionEdgeTests
     }
 }
 
+public class ThemeSettingTests
+{
+    [Fact]
+    public void Old_settings_keep_the_dark_theme_and_the_choice_round_trips()
+    {
+        var old = Aysa.SessionTracker.Core.Settings.SettingsStore.Deserialize("{\"schemaVersion\":1,\"general\":{\"showSeconds\":true}}");
+        Assert.Equal(Aysa.SessionTracker.Core.Model.AppTheme.Dark, old.General.Theme);
+        old.General.Theme = Aysa.SessionTracker.Core.Model.AppTheme.System;
+        var back = Aysa.SessionTracker.Core.Settings.SettingsStore.Deserialize(Aysa.SessionTracker.Core.Settings.SettingsStore.Serialize(old));
+        Assert.Equal(Aysa.SessionTracker.Core.Model.AppTheme.System, back.General.Theme);
+    }
+}
+
 public class UpdateCheckerTests
 {
     private const string Json = """
@@ -320,6 +333,45 @@ public class UpdateCheckerTests
         Assert.Null(c.Available);
         Assert.False(c.IsDue(now.AddMinutes(30)));
         Assert.True(c.IsDue(now.AddHours(1)));
+    }
+
+    private static readonly DateTimeOffset Now = new(2027, 1, 10, 12, 0, 0, TimeSpan.Zero);
+
+    [Theory]
+    // current, json, expected banner version (null = no banner), expected withdrawn flag
+    [InlineData("1.3.3", """{"version":"1.3.4"}""", "1.3.4", false)]
+    [InlineData("1.3.3", """{"version":"1.3.4","paused":true}""", null, false)]
+    [InlineData("1.3.3", """{"version":"1.3.4","paused":false}""", "1.3.4", false)]
+    [InlineData("1.3.3", """{"version":"1.3.4","notifyAfter":"2027-01-11T00:00:00Z"}""", null, false)]
+    [InlineData("1.3.3", """{"version":"1.3.4","notifyAfter":"2027-01-10T11:00:00Z"}""", "1.3.4", false)]
+    [InlineData("1.3.3", """{"version":"1.3.4","notifyAfter":"tomorrow"}""", null, false)]
+    [InlineData("1.3.4", """{"version":"1.3.3","withdrawn":["1.3.4"]}""", "1.3.3", true)]
+    [InlineData("1.3.4", """{"version":"1.3.3","withdrawn":["1.3.4"],"paused":true}""", "1.3.3", true)]
+    [InlineData("1.3.3", """{"version":"1.3.3","withdrawn":["1.3.4"]}""", null, false)]
+    [InlineData("1.3.4", """{"version":"1.3.4","withdrawn":["1.3.4"]}""", null, false)]
+    [InlineData("1.3.4", """{"version":"1.3.3","withdrawn":"1.3.4"}""", null, false)]
+    public void Release_control_fields(string current, string json, string? expected, bool withdrawn)
+    {
+        var u = Aysa.SessionTracker.Core.Updates.UpdateChecker.Decide(
+            Aysa.SessionTracker.Core.Updates.UpdateChecker.Parse(json),
+            Aysa.SessionTracker.Core.Updates.UpdateChecker.ParseControl(json), Version.Parse(current), Now);
+        Assert.Equal(expected, u?.Display);
+        Assert.Equal(withdrawn, u?.CurrentWithdrawn ?? false);
+    }
+
+    [Fact]
+    public void Site_version_json_parses_without_release_control()
+    {
+        // Same shape as the site's version.json (1.3.3, before the release-control fields existed).
+        const string json = """
+            {"product":"Aysa Session Tracker","version":"1.3.3","released":"2026-12-19","platform":"win-x64","sizeBytes":12914637,
+             "sha256":"185c1b01","changelogUrl":"https://aysatrade.ir/session-tracker#changelog",
+             "macos":{"platform":"macos-universal","sizeBytes":15336476,"sha256":"151c46da"}}
+            """;
+        Assert.NotNull(Aysa.SessionTracker.Core.Updates.UpdateChecker.Parse(json));
+        Assert.Equal(Aysa.SessionTracker.Core.Updates.ReleaseControl.None.Paused, Aysa.SessionTracker.Core.Updates.UpdateChecker.ParseControl(json).Paused);
+        Assert.Empty(Aysa.SessionTracker.Core.Updates.UpdateChecker.ParseControl(json).Withdrawn);
+        Assert.Null(Aysa.SessionTracker.Core.Updates.UpdateChecker.ParseControl(json).NotifyAfter);
     }
 
     private sealed class Handler(string? body) : HttpMessageHandler

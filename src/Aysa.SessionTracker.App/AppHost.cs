@@ -63,6 +63,7 @@ public sealed class AppHost
         _store = new SettingsStore(Path.Combine(folder, "settings.json"));
         Settings = _store.Load();
         Clock = new TradingClock(Settings);
+        ApplyThemeColors();
         News = new NewsService(new HttpClient { Timeout = TimeSpan.FromSeconds(20) }, Path.Combine(folder, "ff_calendar_cache.json"), TimeProvider.System);
         News.Settings = () => Settings.News;
         News.LoadCache();
@@ -256,11 +257,79 @@ public sealed class AppHost
         Log.Info("Settings saved");
         Clock = new TradingClock(Settings);
         AutoStart.Apply(Settings.General.StartWithWindows);
+        if (ApplyThemeColors()) RebuildWindows();
         if (Main is not null) Main.Topmost = Settings.General.MainAlwaysOnTop;
         Save();
         SettingsChanged?.Invoke();
         Tick?.Invoke(Now);
         _ = News.RefreshAsync();
+    }
+
+    // ---------- theme ----------
+
+    /// <summary>The colour set the theme setting resolves to now ("Match system" asks the OS).</summary>
+    public static Palette ResolvePalette(AppTheme theme) => theme switch
+    {
+        AppTheme.Light => Ui.Light,
+        AppTheme.System => Application.Current?.PlatformSettings?.GetColorValues().ThemeVariant == Avalonia.Platform.PlatformThemeVariant.Light
+            ? Ui.Light : Ui.Dark,
+        _ => Ui.Dark,
+    };
+
+    private bool _watchingSystemTheme;
+
+    /// <summary>Sets the palette and Fluent theme variant from the setting. Returns true when the colours changed.</summary>
+    private bool ApplyThemeColors()
+    {
+        if (!_watchingSystemTheme && Application.Current?.PlatformSettings is { } ps)
+        {
+            _watchingSystemTheme = true;
+            ps.ColorValuesChanged += (_, _) => Dispatcher.UIThread.Post(() =>
+            {
+                if (Settings.General.Theme == AppTheme.System && ApplyThemeColors()) RebuildWindows();
+            });
+        }
+        var p = ResolvePalette(Settings.General.Theme);
+        var changed = p != Ui.P;
+        Ui.SetPalette(p);
+        if (Application.Current is { } app) Ui.Apply(app);
+        if (changed) Log.Info($"Theme: {(p.IsLight ? "light" : "dark")} ({Settings.General.Theme})");
+        return changed;
+    }
+
+    /// <summary>Re-reads the theme setting (used by the Snapshot tool) and rebuilds open windows if the colours changed.</summary>
+    public void ReapplyTheme() { if (ApplyThemeColors()) RebuildWindows(); }
+
+    private bool _rebuilding;
+
+    /// <summary>Windows take their colours when built: after a theme change, close and rebuild the open ones in place.</summary>
+    private void RebuildWindows()
+    {
+        if (_exiting) return;
+        _rebuilding = true;
+        try
+        {
+            if (Main is { } m)
+            {
+                var visible = m.IsVisible;
+                m.Close(); // MainClosing lets it close while _rebuilding; placement is saved by the window
+                Main = null;
+                if (visible) ShowMain();
+            }
+            if (Mini is { } mini)
+            {
+                var visible = mini.IsVisible;
+                mini.Close();
+                Mini = null;
+                if (visible) ShowMini();
+            }
+            if (_helpWindow is { } h)
+            {
+                h.Close();
+                ShowHelp();
+            }
+        }
+        finally { _rebuilding = false; }
     }
 
     public void Save()
@@ -358,7 +427,7 @@ public sealed class AppHost
     /// <summary>Main window close button: hide to tray or quit.</summary>
     public void MainClosing(WindowClosingEventArgs e)
     {
-        if (_exiting) return;
+        if (_exiting || _rebuilding) return;
         // Quit from the system (Cmd+Q, Dock → Quit, restart/shut down/log out on Mac or Windows): never hide to the
         // tray then, or the app blocks the quit and the OS restart (owner's Mac test, 2026-12-19).
         if (e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown)

@@ -107,6 +107,9 @@ public sealed class NewsSettings
 
 public enum StartMode { Normal, Mini, Tray }
 
+/// <summary>Colour theme. System follows the light/dark setting of Windows or macOS.</summary>
+public enum AppTheme { Dark, Light, System }
+
 public sealed class WindowPlacement
 {
     public double X { get; set; }
@@ -134,6 +137,8 @@ public sealed class GeneralSettings
     public bool HighlightKeyRange { get; set; } = true;
     /// <summary>Look for a newer version on aysatrade.ir (notify only, never downloads).</summary>
     public bool CheckForUpdates { get; set; } = true;
+    /// <summary>Colour theme (1.3.4). Dark is the default, so existing users see no change.</summary>
+    public AppTheme Theme { get; set; } = AppTheme.Dark;
     /// <summary>The update banner was closed for this version; show again only for a newer one.</summary>
     public string? DismissedUpdateVersion { get; set; }
     public WindowPlacement? MainPlacement { get; set; }

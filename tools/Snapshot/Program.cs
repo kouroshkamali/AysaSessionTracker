@@ -7,7 +7,7 @@ using Aysa.SessionTracker.App.Views;
 using Aysa.SessionTracker.Core;
 
 // Renders the app's windows at fixed moments to PNG files, for design review.
-// Usage: Snapshot <outDir>
+// Usage: Snapshot <outDir>   (SNAP_THEME=light renders the light theme, SNAP_THEME=system follows this machine)
 var outDir = args.Length > 0 ? args[0] : "snapshots";
 Directory.CreateDirectory(outDir);
 
@@ -40,6 +40,13 @@ const string SampleNews = """
 ]
 """;
 
+var Theme = (Environment.GetEnvironmentVariable("SNAP_THEME") ?? "").ToLowerInvariant() switch
+{
+    "light" => Aysa.SessionTracker.Core.Model.AppTheme.Light,
+    "system" => Aysa.SessionTracker.Core.Model.AppTheme.System,
+    _ => Aysa.SessionTracker.Core.Model.AppTheme.Dark,
+};
+
 void Shot(string name, DateTimeOffset now, Func<AppHost, Window> make, double w, double h, bool offline = false)
 {
     var folder = Path.Combine(Path.GetTempPath(), "aysa-snap-" + Guid.NewGuid().ToString("N"));
@@ -49,6 +56,8 @@ void Shot(string name, DateTimeOffset now, Func<AppHost, Window> make, double w,
     File.SetLastWriteTimeUtc(Path.Combine(folder, "ff_calendar_cache.json"), now.UtcDateTime.AddMinutes(-35));
     AppHost.NowOverride = now;
     var host = new AppHost(null, folder);
+    host.Settings.General.Theme = Theme;
+    host.ReapplyTheme();
     if (offline) typeof(Aysa.SessionTracker.Core.News.NewsService).GetProperty("Status")!.SetValue(host.News, Aysa.SessionTracker.Core.News.FeedStatus.Offline);
     else typeof(Aysa.SessionTracker.Core.News.NewsService).GetProperty("Status")!.SetValue(host.News, Aysa.SessionTracker.Core.News.FeedStatus.Ok);
     var win = make(host);
@@ -73,6 +82,12 @@ Shot("main-update", weekday, h =>
 {
     typeof(Aysa.SessionTracker.Core.Updates.UpdateChecker).GetProperty("Available")!
         .SetValue(h.Updates, new Aysa.SessionTracker.Core.Updates.UpdateInfo(new Version(1, 4, 0), "1.4.0", "2027-01-10", AppHost.WebsiteUrl));
+    return new MainWindow(h);
+}, 1080, 853);
+Shot("main-withdrawn", weekday, h =>
+{
+    typeof(Aysa.SessionTracker.Core.Updates.UpdateChecker).GetProperty("Available")!
+        .SetValue(h.Updates, new Aysa.SessionTracker.Core.Updates.UpdateInfo(new Version(1, 3, 3), "1.3.3", "2026-12-19", AppHost.WebsiteUrl, CurrentWithdrawn: true));
     return new MainWindow(h);
 }, 1080, 853);
 Shot("main-narrow", weekday, h => new MainWindow(h) { Topmost = true }, 560, 1300);

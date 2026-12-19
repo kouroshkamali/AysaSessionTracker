@@ -5,7 +5,18 @@ namespace Aysa.SessionTracker.Core.Updates;
 
 public enum UpdateCheckResult { UpToDate, Available, Failed }
 
-public sealed record UpdateInfo(Version Version, string Display, string? Released, string? PageUrl);
+/// <param name="CurrentWithdrawn">True when version.json lists this app's own version under "withdrawn": the banner then asks
+/// the user to install <paramref name="Display"/>, even when that is an older version (rollback).</param>
+public sealed record UpdateInfo(Version Version, string Display, string? Released, string? PageUrl, bool CurrentWithdrawn = false);
+
+/// <summary>Release-control fields of version.json (all optional; older app versions ignore them).</summary>
+/// <param name="Paused">"paused": true holds the update banner (the site and downloads stay as they are).</param>
+/// <param name="NotifyAfter">"notifyAfter": ISO 8601 time; the banner appears only after it (time to check the live page first).</param>
+/// <param name="Withdrawn">"withdrawn": versions with a known problem; apps running one of them are told to install "version".</param>
+public sealed record ReleaseControl(bool Paused, DateTimeOffset? NotifyAfter, IReadOnlyList<string> Withdrawn)
+{
+    public static readonly ReleaseControl None = new(false, null, []);
+}
 
 /// <summary>
 /// Notify-only update check: reads version.json from the website (same file the site uses) and reports a newer version.
@@ -52,13 +63,15 @@ public sealed class UpdateChecker
             req.Headers.UserAgent.ParseAdd(_userAgent);
             using var resp = await _http.SendAsync(req, ct);
             resp.EnsureSuccessStatusCode();
-            var info = Parse(await resp.Content.ReadAsStringAsync(ct));
+            var json = await resp.Content.ReadAsStringAsync(ct);
+            var newer = Decide(Parse(json), ParseControl(json), _current, now);
             _lastFailed = false;
-            var newer = info is not null && info.Version > _current ? info : null;
-            if (newer?.Version != Available?.Version)
+            if (newer?.Version != Available?.Version || newer?.CurrentWithdrawn != Available?.CurrentWithdrawn)
             {
                 Available = newer;
-                Log.Info(newer is null ? $"Update check: {_current.ToString(3)} is current" : $"Update available: {newer.Display}");
+                Log.Info(newer is null ? $"Update check: no banner for {_current.ToString(3)}"
+                    : newer.CurrentWithdrawn ? $"Version {_current.ToString(3)} was withdrawn; site offers {newer.Display}"
+                    : $"Update available: {newer.Display}");
                 Changed?.Invoke();
             }
             return newer is null ? UpdateCheckResult.UpToDate : UpdateCheckResult.Available;
@@ -82,6 +95,40 @@ public sealed class UpdateChecker
         if (text is null || !Version.TryParse(text, out var v)) return null;
         var page = Str("changelogUrl") is { } c && c.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? c : PageUrl;
         return new UpdateInfo(Normalize(v), text, Str("released"), page);
+    }
+
+    /// <summary>
+    /// What the banner should offer. A withdrawn current version always gets the banner (that is the rollback path for
+    /// users who already installed a bad build). Otherwise "paused" and "notifyAfter" hold it, and only a newer version shows.
+    /// </summary>
+    public static UpdateInfo? Decide(UpdateInfo? info, ReleaseControl control, Version current, DateTimeOffset now)
+    {
+        if (info is null) return null;
+        current = Normalize(current);
+        if (info.Version != current && control.Withdrawn.Contains(current.ToString(3)))
+            return info with { CurrentWithdrawn = true };
+        if (control.Paused || (control.NotifyAfter is { } t && now < t)) return null;
+        return info.Version > current ? info : null;
+    }
+
+    /// <summary>Reads "paused", "notifyAfter" and "withdrawn" from version.json; anything malformed counts as absent,
+    /// except an unreadable "notifyAfter", which holds the banner (a typo must not release it early).</summary>
+    public static ReleaseControl ParseControl(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        if (root.ValueKind != JsonValueKind.Object) return ReleaseControl.None;
+        var paused = root.TryGetProperty("paused", out var p) && p.ValueKind == JsonValueKind.True;
+        DateTimeOffset? after = null;
+        if (root.TryGetProperty("notifyAfter", out var n))
+            after = n.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(n.GetString(), System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AssumeUniversal, out var t) ? t : DateTimeOffset.MaxValue;
+        var withdrawn = new List<string>();
+        if (root.TryGetProperty("withdrawn", out var w) && w.ValueKind == JsonValueKind.Array)
+            foreach (var e in w.EnumerateArray())
+                if (e.ValueKind == JsonValueKind.String && Version.TryParse(e.GetString(), out var v))
+                    withdrawn.Add(Normalize(v).ToString(3));
+        return new ReleaseControl(paused, after, withdrawn);
     }
 
     /// <summary>1.3 and 1.3.0 compare equal; the 4th (revision) part is ignored.</summary>

@@ -43,6 +43,9 @@ public sealed class TimelineControl : Control
     private static FormattedText Text(string s, double size, IBrush brush, bool bold = false) =>
         new(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, bold ? FaceBold : Face, size, brush);
 
+    /// <summary>Closed segments come from the model as TimelineBuilder.GreyFill; draw them in the theme's grey.</summary>
+    private static Color SegColor(string c) => c == TimelineBuilder.GreyFill ? Ui.GreyFill : Color.Parse(c);
+
     public override void Render(DrawingContext ctx)
     {
         var m = _model;
@@ -92,10 +95,10 @@ public sealed class TimelineControl : Control
                 foreach (var s in lane.Segments)
                 {
                     var r = new Rect(X(s.From), y, Math.Max(1, (s.To - s.From) * lw), LaneH);
-                    ctx.DrawRectangle(Ui.B(s.Color), null, r, 4, 4);
+                    ctx.DrawRectangle(Ui.B(SegColor(s.Color)), null, r, 4, 4);
                     if (s.Label.Length > 0 && r.Width > 24)
                     {
-                        var fg = s.Active ? Ui.B(Ui.Bg) : Ui.B("#A7B0BA");
+                        var fg = s.Active ? Ui.B(Ui.SegmentInk) : Ui.B(Ui.TimelineLabel);
                         var t = Text(s.Label, 11, fg, bold: true);
                         t.MaxTextWidth = r.Width - 8;
                         t.MaxLineCount = 1;
@@ -144,7 +147,7 @@ public sealed class TimelineControl : Control
         {
             var top = (i % 2) * half;
             foreach (var s in lanes[i].Segments)
-                ctx.DrawRectangle(new SolidColorBrush(Color.Parse(s.Color), s.Active ? 0.85 : 0.9), null,
+                ctx.DrawRectangle(new SolidColorBrush(SegColor(s.Color), s.Active ? 0.85 : 0.9), null,
                     new Rect(s.From * r.Width, top, (s.To - s.From) * r.Width, half));
         }
         foreach (var (from, to) in m.KeyBands)
