@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Aysa Session Tracker</string>
+  <key>CFBundleDisplayName</key><string>Aysa Session Tracker</string>
+  <key>CFBundleIdentifier</key><string>ir.aysatrade.sessiontracker</string>
+  <key>CFBundleVersion</key><string>@VERSION@</string>
+  <key>CFBundleShortVersionString</key><string>@VERSION@</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleExecutable</key><string>AysaSessionTracker-launcher</string>
+  <key>CFBundleIconFile</key><string>aysa.icns</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>LSApplicationCategoryType</key><string>public.app-category.finance</string>
+  <key>NSHumanReadableCopyright</key><string>Free software by Aysa Trade · aysatrade.ir</string>
+</dict>
+</plist>
