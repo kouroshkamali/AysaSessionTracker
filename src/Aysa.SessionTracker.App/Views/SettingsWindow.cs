@@ -74,7 +74,10 @@ public sealed class SettingsWindow : Window
     /// <summary>Closing with unsaved edits asks Save / Don't save / Cancel.</summary>
     private async void OnClosing(object? sender, WindowClosingEventArgs e)
     {
-        if (_closeConfirmed || !HasChanges) { _host.PreviewPlayer.Stop(); return; }
+        // While the app quits (Exit, Cmd+Q, OS restart) never block it with a question: unsaved edits are dropped.
+        if (_closeConfirmed || !HasChanges || _host.IsExiting
+            || e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown)
+        { _host.PreviewPlayer.Stop(); return; }
         e.Cancel = true;
         var answer = await ConfirmDialog.Ask(this, "Save changes?",
             "You changed settings that are not saved yet. Save them before closing?",

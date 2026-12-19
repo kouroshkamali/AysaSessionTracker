@@ -1,4 +1,4 @@
-Aysa Session Tracker 1.3.2 (macOS 13 or newer, Apple Silicon and Intel) - free
+Aysa Session Tracker 1.3.3 (macOS 13 or newer, Apple Silicon and Intel) - free
 
 REQUIREMENT
   .NET 10 Runtime for macOS (free, from Microsoft). One-time install.
@@ -9,15 +9,17 @@ REQUIREMENT
 INSTALL
   1. Unzip and drag "Aysa Session Tracker.app" into Applications.
   2. Open it. The app is not signed by Apple (not notarized), so macOS blocks the first start:
-     - macOS 15 (Sequoia) or newer: after the warning, open System Settings -> Privacy & Security,
-       scroll down, click "Open Anyway" next to Aysa Session Tracker, confirm with your password.
+     - macOS 15 (Sequoia) or newer: the warning says "Not Opened": click Done (not Move to Trash).
+       Open System Settings -> Privacy & Security, scroll down to Security, click "Open Anyway" next to
+       Aysa Session Tracker. Open the app again and click "Open Anyway" (password or Touch ID). Only once.
      - macOS 13/14: right-click (Control-click) the app -> Open -> Open.
      If macOS says the app "is damaged", run this once in Terminal, then open it again:
        xattr -dr com.apple.quarantine "/Applications/Aysa Session Tracker.app"
 
 MENU BAR
   The tray icon of the Windows version is in the menu bar on Mac (Show, Mini mode, Stop alarm sound, Settings,
-  Help, Check for updates, Website, Exit). Closing the main window keeps the app running there.
+  Help, Check for updates, Website, Exit). Closing the main window keeps the app running there; click the Dock icon
+  to show it again. Quit with Exit in that menu, Cmd+Q or Dock -> Quit.
 
 BACKUP NEWS SOURCE (optional, MetaTrader 5)
   MT5 on Mac runs inside Wine (MetaQuotes' MetaTrader 5 app or CrossOver).

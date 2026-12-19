@@ -55,6 +55,8 @@ public sealed class AppHost
     {
         Current = this;
         _desktop = desktop;
+        // System quit (macOS Cmd+Q / Dock Quit / restart, Windows log-off or shut-down): allow it, save first.
+        if (desktop is not null) desktop.ShutdownRequested += (_, _) => PrepareExit("Quit requested by the system");
         var folder = settingsFolder ?? SettingsStore.DefaultFolder();
         _liveChecks = settingsFolder is null; // false for the Snapshot tool and tests: no network checks
         if (settingsFolder is null) Log.Init(Path.Combine(folder, "logs"));
@@ -88,6 +90,13 @@ public sealed class AppHost
 
         Log.Info($"Start · Aysa Session Tracker {typeof(AppHost).Assembly.GetName().Version?.ToString(3)} · {System.Runtime.InteropServices.RuntimeInformation.OSDescription} · .NET {Environment.Version}");
         SetupTray();
+        // macOS: clicking the Dock icon while the window is hidden (closed to the menu bar) shows it again.
+        if (Application.Current?.TryGetFeature<Avalonia.Controls.ApplicationLifetimes.IActivatableLifetime>() is { } activatable)
+            activatable.Activated += (_, e) =>
+            {
+                if (e.Kind == Avalonia.Controls.ApplicationLifetimes.ActivationKind.Reopen && !_exiting && Mini is not { IsVisible: true })
+                    ShowMain();
+            };
         var autostart = Environment.GetCommandLineArgs().Contains(AutoStart.Flag);
         var mode = autostart ? Settings.General.StartMode : StartMode.Normal;
         switch (mode)
@@ -350,6 +359,13 @@ public sealed class AppHost
     public void MainClosing(WindowClosingEventArgs e)
     {
         if (_exiting) return;
+        // Quit from the system (Cmd+Q, Dock → Quit, restart/shut down/log out on Mac or Windows): never hide to the
+        // tray then, or the app blocks the quit and the OS restart (owner's Mac test, 2026-12-19).
+        if (e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown)
+        {
+            PrepareExit($"Quit requested by the system ({e.CloseReason})");
+            return;
+        }
         if (Settings.General.CloseToTray && _tray is not null)
         {
             e.Cancel = true;
@@ -364,11 +380,22 @@ public sealed class AppHost
 
     private bool _exiting;
 
+    /// <summary>True once the app is quitting; windows must not cancel their closing then.</summary>
+    public bool IsExiting => _exiting;
+
     public void Exit()
     {
         if (_exiting) return;
+        PrepareExit("Exit");
+        _desktop?.Shutdown();
+    }
+
+    /// <summary>Saves and releases everything; the caller (or the system) then ends the app.</summary>
+    private void PrepareExit(string reason)
+    {
+        if (_exiting) return;
         _exiting = true;
-        Log.Info("Exit");
+        Log.Info(reason);
         Settings.LastAlarmCheckUtc = _lastAlarmCheck;
         Save();
         _timer.Stop();
@@ -376,7 +403,6 @@ public sealed class AppHost
         DingPlayer.Dispose();
         PreviewPlayer.Dispose();
         _tray?.Dispose();
-        _desktop?.Shutdown();
     }
 
     private void SetupTray()

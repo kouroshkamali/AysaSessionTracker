@@ -1,4 +1,4 @@
-Aysa Session Tracker 1.3.2 (Windows 10/11, x64) - free
+Aysa Session Tracker 1.3.3 (Windows 10/11, x64) - free
 
 REQUIREMENT
   .NET 10 Runtime (x64), or the .NET 10 Desktop Runtime (it includes it).
