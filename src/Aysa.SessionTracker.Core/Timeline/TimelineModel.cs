@@ -7,7 +7,7 @@ public sealed record TimelineSegment(double From, double To, string Color, strin
 
 public sealed record TimelineLane(string GroupTitle, string Label, IReadOnlyList<TimelineSegment> Segments, bool IsNews = false);
 
-public sealed record NewsMark(double At, Impact Impact, bool Past, string Tooltip);
+public sealed record NewsMark(double At, Impact Impact, bool Past, string Tooltip, NewsEvent? Event = null);
 
 public sealed record TimelineModel(
     DateTimeOffset DayStartUtc,
@@ -92,7 +92,7 @@ public static class TimelineBuilder
         {
             foreach (var n in NewsFilter.Apply(news, s.News).Where(n => day.Contains(n.TimeUtc)))
                 marks.Add(new NewsMark(F(n.TimeUtc), n.Impact, n.TimeUtc <= now,
-                    $"{TimeZones.ToZone(n.TimeUtc, zoneId):HH:mm} {n.Currency} {n.Title}"));
+                    $"{TimeZones.ToZone(n.TimeUtc, zoneId):HH:mm} {n.Currency} {n.Title}", n));
             lanes.Add(new TimelineLane("", NewsFilter.LaneLabel(s.News), [], IsNews: true));
         }
 

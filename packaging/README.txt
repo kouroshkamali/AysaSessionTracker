@@ -1,4 +1,4 @@
-Aysa Session Tracker 1.3.4 (Windows 10/11, x64) - free
+Aysa Session Tracker 1.3.5 (Windows 10/11, x64) - free
 
 REQUIREMENT
   .NET 10 Runtime (x64), or the .NET 10 Desktop Runtime (it includes it).
@@ -12,13 +12,11 @@ INSTALL
   3. Run AysaSessionTracker.exe.
      The file is not code-signed. If Windows SmartScreen warns: More info -> Run anyway.
 
-BACKUP NEWS SOURCE (optional, MetaTrader 5)
-  1. In MT5: File -> Open Data Folder, open MQL5\Services and copy AysaCalendarExport.ex5 there.
-  2. In MT5 Navigator -> Services: right-click -> Refresh, then right-click AysaCalendarExport -> Add service -> Start.
-  If your MT5 refuses the .ex5 (older MT5 build), copy AysaCalendarExport.mq5 instead,
-  open it in MetaEditor and press F7 (Compile), then do step 2.
-  The service writes %AppData%\MetaQuotes\Terminal\Common\Files\AysaCalendar.json every 10 minutes.
-  The app uses it automatically when Forex Factory cannot be reached.
+NEWS
+  News comes from Forex Factory. When Forex Factory cannot be reached, the app uses the free biquote.io
+  calendar by itself (nothing to install; switch it off in Settings -> News) and returns to Forex Factory
+  when it works again. Earlier versions used a MetaTrader 5 service for this: since 1.3.5 it is not needed,
+  you can remove AysaCalendarExport from MT5 (Navigator -> Services).
 
 Settings: %AppData%\AysaSessionTracker\settings.json
 Log:      %AppData%\AysaSessionTracker\logs\aysa.log

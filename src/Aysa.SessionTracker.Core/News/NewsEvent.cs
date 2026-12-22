@@ -4,7 +4,13 @@ using Aysa.SessionTracker.Core.Model;
 
 namespace Aysa.SessionTracker.Core.News;
 
-public sealed record NewsEvent(string Title, string Currency, DateTimeOffset TimeUtc, Impact Impact, string? Forecast, string? Previous);
+/// <summary>
+/// One calendar event. <see cref="Actual"/>, <see cref="Revised"/> (revised previous), <see cref="SourceUrl"/> and
+/// <see cref="CountryCode"/> (ISO 3166 alpha-2, "EU" for the euro area) are optional: the Forex Factory feed has none
+/// of them; a source that has them can fill them with the JSON fields "actual", "revised", "url" and "countryCode".
+/// </summary>
+public sealed record NewsEvent(string Title, string Currency, DateTimeOffset TimeUtc, Impact Impact, string? Forecast, string? Previous,
+    string? Actual = null, string? Revised = null, string? SourceUrl = null, string? CountryCode = null);
 
 public static class ForexFactoryFeed
 {
@@ -33,7 +39,8 @@ public static class ForexFactoryFeed
             };
             if (impact is null) continue;
             list.Add(new NewsEvent(title.Trim(), country.Trim().ToUpperInvariant(), t.ToUniversalTime(), impact.Value,
-                Empty(Str(e, "forecast")), Empty(Str(e, "previous"))));
+                Empty(Str(e, "forecast")), Empty(Str(e, "previous")), Empty(Str(e, "actual")), Empty(Str(e, "revised")),
+                HttpUrl(Str(e, "url")), Empty(Str(e, "countryCode"))?.Trim().ToUpperInvariant()));
         }
         return list.OrderBy(n => n.TimeUtc).ToList();
     }
@@ -42,6 +49,10 @@ public static class ForexFactoryFeed
         e.TryGetProperty(name, out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
 
     private static string? Empty(string? s) => string.IsNullOrWhiteSpace(s) ? null : s;
+
+    /// <summary>Only http(s) links are kept: the details window opens them in the browser.</summary>
+    private static string? HttpUrl(string? s) =>
+        Uri.TryCreate(s?.Trim(), UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp) ? u.ToString() : null;
 }
 
 public static class NewsFilter

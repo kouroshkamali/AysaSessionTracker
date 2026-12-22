@@ -97,12 +97,9 @@ public sealed class NewsSettings
     public List<string> Currencies { get; set; } = ["USD"];
     public List<Impact> Impacts { get; set; } = [Impact.High, Impact.Medium];
     public bool Enabled { get; set; } = true;
-    /// <summary>When Forex Factory fails, read the calendar file written by the AysaCalendarExport MT5 expert.</summary>
-    public bool Mt5Backup { get; set; } = true;
-    /// <summary>Skip Forex Factory and use only the MT5 file.</summary>
-    public bool Mt5Only { get; set; }
-    /// <summary>Custom path of the MT5 file; null = MetaTrader's common Files folder.</summary>
-    public string? Mt5FilePath { get; set; }
+    /// <summary>When Forex Factory fails, use the biquote.io calendar. (Settings of 1.3.4 and older may still hold
+    /// mt5Backup / mt5Only / mt5FilePath: they are ignored.)</summary>
+    public bool UseBackup { get; set; } = true;
 }
 
 public enum StartMode { Normal, Mini, Tray }

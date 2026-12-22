@@ -123,6 +123,7 @@ public sealed class MainWindow : Window
         tlHeader.Children.Add(_legend);
         tlHeader.Children.Add(_timelineTitle);
         var timelineCard = Card(Col(10, tlHeader, _timeline), new Thickness(16, 14, 16, 16));
+        _timeline.NewsClicked += ev => host.ShowNewsDetails(ev);
 
         // Bottom panels
         var manage = new Button { Content = T("Manage", 12, color: Link), Background = Brushes.Transparent, Padding = new Thickness(4, 0), Cursor = new Cursor(StandardCursorType.Hand) };
@@ -352,10 +353,11 @@ public sealed class MainWindow : Window
 
         // News
         var ns = s.News;
-        var source = _host.News.Source == NewsSource.MetaTrader5 ? "MetaTrader 5" : "Forex Factory";
+        var source = NewsService.SourceName(_host.News.Source);
         _newsTitle.Text = $"{(ns.Currencies.Count is > 0 and <= 3 ? string.Join(", ", ns.Currencies) : "")} news · {source}".TrimStart();
         _newsStatus.Text = _host.News.Status switch
         {
+            FeedStatus.Offline when _host.News.Source == NewsSource.Biquote && _host.News.BackupUpdatedUtc is { } bt => $"backup · updated {TimeZones.ToZone(bt, home.ZoneId):HH:mm}",
             FeedStatus.Offline when _host.News.LastSuccessUtc is { } t => $"offline · updated {TimeZones.ToZone(t, home.ZoneId):ddd HH:mm}",
             FeedStatus.Offline => "offline",
             FeedStatus.Ok when _host.News.LastSuccessUtc is { } t => $"updated {TimeZones.ToZone(t, home.ZoneId):HH:mm}",
@@ -389,18 +391,23 @@ public sealed class MainWindow : Window
             var dot = Dot(ImpactColor(e.Impact), 9, past ? 0.5 : 1);
             Grid.SetColumn(dot, 1); Grid.SetColumn(title, 2);
             grid.Children.Add(tt); grid.Children.Add(dot); grid.Children.Add(title);
-            ToolTip.SetTip(grid, $"{e.Currency} · {e.Impact} impact" + (e.Forecast is null ? "" : $" · forecast {e.Forecast}") + (e.Previous is null ? "" : $" · previous {e.Previous}"));
-            _newsList.Children.Add(ListRow(grid, null, i < items.Count - 1));
+            ToolTip.SetTip(grid, $"{e.Currency} · {e.Impact} impact" + (e.Forecast is null ? "" : $" · forecast {e.Forecast}") + (e.Previous is null ? "" : $" · previous {e.Previous}") + " · click for details");
+            var row = ListRow(grid, null, i < items.Count - 1);
+            // Transparent background so the whole row, gaps included, takes the click.
+            row.Background = Brushes.Transparent;
+            row.Cursor = new Cursor(StandardCursorType.Hand);
+            // On press, not release: the list is rebuilt every 5 s, and a release can land on the new row and be lost.
+            row.PointerPressed += (_, a) => { if (a.GetCurrentPoint(row).Properties.IsLeftButtonPressed) { a.Handled = true; _host.ShowNewsDetails([e]); } };
+            _newsList.Children.Add(row);
         }
     }
 
     private static Border Spaced(Border b) { b.Margin = new Thickness(0, 0, 12, 12); return b; }
 
     /// <summary>Header on top, list below that scrolls inside the card.</summary>
-    /// <summary>Banner text. The Forex Factory wording is fixed; a suffix says when the MT5 backup is in use.</summary>
+    /// <summary>Banner text. The Forex Factory wording is fixed; a suffix says when the backup calendar is in use.</summary>
     public static string FeedProblemText(NewsService svc, NewsSettings ns) =>
-        ns.Mt5Only ? "MetaTrader 5 calendar not available"
-        : svc.Source == NewsSource.MetaTrader5 ? "Connection to Forex Factory lost · using MetaTrader 5 calendar"
+        svc.Source == NewsSource.Biquote ? $"Connection to Forex Factory lost · using backup calendar ({BiquoteFeed.Host})"
         : "Connection to Forex Factory lost";
 
     private static Control ScrollingBody(Control header, Control list)
@@ -415,7 +422,7 @@ public sealed class MainWindow : Window
         return d;
     }
 
-    private static Control ListRow(Control left, Control? right, bool divider)
+    private static Border ListRow(Control left, Control? right, bool divider)
     {
         var d = new DockPanel { Margin = new Thickness(0, 6) };
         if (right is not null) { DockPanel.SetDock(right, Dock.Right); d.Children.Add(right); }

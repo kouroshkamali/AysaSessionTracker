@@ -1,8 +1,10 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media;
 using Aysa.SessionTracker.Core;
+using Aysa.SessionTracker.Core.News;
 
 namespace Aysa.SessionTracker.App.Controls;
 
@@ -13,6 +15,36 @@ public sealed class TimelineControl : Control
 
     private TimelineModel? _model;
     public bool Compact { get; init; }
+
+    /// <summary>Raised with every news event whose dot is under the click (dots at the same time overlap).</summary>
+    public event Action<IReadOnlyList<NewsEvent>>? NewsClicked;
+
+    /// <summary>News lane centre line and x mapping of the last render, for hit-testing the dots.</summary>
+    private double _newsY = -1, _x0, _lw;
+    private const double HitRadius = 7;
+
+    private List<NewsEvent> EventsAt(Point p)
+    {
+        if (_model is null || _newsY < 0 || Compact || Math.Abs(p.Y - _newsY) > LaneH / 2 + 2) return [];
+        return _model.News.Where(n => n.Event is not null && Math.Abs(_x0 + n.At * _lw - p.X) <= HitRadius)
+            .Select(n => n.Event!).OrderBy(n => n.TimeUtc).ThenByDescending(n => n.Impact).ToList();
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        var hit = EventsAt(e.GetPosition(this));
+        Cursor = hit.Count > 0 ? new Cursor(StandardCursorType.Hand) : Cursor.Default;
+        ToolTip.SetTip(this, hit.Count == 0 ? null : string.Join("\n", hit.Select(n => $"{n.Currency} {n.Title}")) + "\nClick for details");
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        if (e.InitialPressMouseButton != MouseButton.Left) return;
+        var hit = EventsAt(e.GetPosition(this));
+        if (hit.Count > 0) NewsClicked?.Invoke(hit);
+    }
 
     public void Update(TimelineModel model)
     {
@@ -51,6 +83,8 @@ public sealed class TimelineControl : Control
         var m = _model;
         if (m is null) return;
         if (Compact) { RenderCompact(ctx, m); return; }
+        // Transparent fill: makes the whole control hit-testable, so clicks near a dot (not only on it) arrive.
+        ctx.DrawRectangle(Brushes.Transparent, null, new Rect(Bounds.Size));
 
         var w = Bounds.Width;
         var x0 = LabelCol + Gap;
@@ -62,6 +96,7 @@ public sealed class TimelineControl : Control
         foreach (var (at, label) in m.Ticks)
             ctx.DrawText(Text(label, 11, muted), new Point(X(at), 0));
 
+        _x0 = x0; _lw = lw; _newsY = -1;
         var y = TickRow;
         double lanesTop = y, lanesBottom = y;
         string? group = null;
@@ -80,6 +115,7 @@ public sealed class TimelineControl : Control
             var laneRect = new Rect(x0, y, lw, LaneH);
             if (lane.IsNews)
             {
+                _newsY = y + LaneH / 2;
                 var dash = new Pen(Ui.B(Ui.LineStrong), 1, new DashStyle([3, 3], 0));
                 ctx.DrawLine(dash, new Point(x0, y), new Point(x0 + lw, y));
                 foreach (var n in m.News)

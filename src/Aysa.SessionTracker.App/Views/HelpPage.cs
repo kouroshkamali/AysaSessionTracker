@@ -96,7 +96,7 @@ internal static class HelpPage
                 "When an alarm rings: **Stop** (or Esc), or **Snooze** 1 or 5 minutes. The sound can also be stopped from the **Stop alarm** button in the main or mini window and from the tray menu (**Stop alarm sound**). Alarms that came due while the app was closed or the PC was asleep show a silent \"Missed\" notice instead of a late sound."),
             Topic("News",
                 "Events come from the Forex Factory calendar for the current week. Choose currencies and impact levels in Settings → News.",
-                "**Backup: MetaTrader 5.** Install the AysaCalendarExport service in MT5 (see the README). When Forex Factory fails, the app reads your broker's calendar from MT5 by itself and switches back when Forex Factory returns. Settings → News can also use MT5 only.",
+                "**Backup: biquote.io.** When Forex Factory fails, the app loads the free biquote.io calendar by itself and switches back when Forex Factory returns. Events the last Forex Factory copy also lists keep Forex Factory's impact; other events on those days count as Low. Switch it off in Settings → News.",
                 "If you see **Connection to Forex Factory lost**, the app keeps showing the last saved events. Check your internet or VPN; it reconnects by itself."),
             Topic("Mini mode, tray and start-up",
                 "**Mini mode** is a slim always-on-top strip. Open it with the strip button at the top right; double-click it to return. Drag it anywhere.",

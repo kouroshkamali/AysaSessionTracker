@@ -1,4 +1,4 @@
-Aysa Session Tracker 1.3.4 (macOS 13 or newer, Apple Silicon and Intel) - free
+Aysa Session Tracker 1.3.5 (macOS 13 or newer, Apple Silicon and Intel) - free
 
 REQUIREMENT
   .NET 10 Runtime for macOS (free, from Microsoft). One-time install.
@@ -21,13 +21,10 @@ MENU BAR
   Help, Check for updates, Website, Exit). Closing the main window keeps the app running there; click the Dock icon
   to show it again. Quit with Exit in that menu, Cmd+Q or Dock -> Quit.
 
-BACKUP NEWS SOURCE (optional, MetaTrader 5)
-  MT5 on Mac runs inside Wine (MetaQuotes' MetaTrader 5 app or CrossOver).
-  1. In MT5: File -> Open Data Folder, open MQL5\Services and copy mt5/AysaCalendarExport.ex5 there.
-  2. In MT5 Navigator -> Services: right-click -> Refresh, then right-click AysaCalendarExport -> Add service -> Start.
-  The app looks for AysaCalendar.json in the Common\Files folder of that Wine installation
-  (~/Library/Application Support/net.metaquotes.wine.metatrader5/drive_c/users/<name>/AppData/Roaming/MetaQuotes/Terminal/Common/Files,
-  or a CrossOver bottle). If it is somewhere else, set the path in Settings -> News.
+NEWS
+  News comes from Forex Factory. When Forex Factory cannot be reached, the app uses the free biquote.io
+  calendar by itself (nothing to install; switch it off in Settings -> News) and returns to Forex Factory
+  when it works again. The MetaTrader 5 service of earlier versions is not needed any more.
 
 Settings: ~/Library/Application Support/AysaSessionTracker/settings.json
 Log:      ~/Library/Application Support/AysaSessionTracker/logs/aysa.log

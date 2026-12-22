@@ -34,7 +34,8 @@ https://dotnet.microsoft.com/download/dotnet/10.0. The app tells you on start if
 - Key ranges and killzones with countdowns; the window frame takes the colour of the active key range.
 - Alarms: fixed time, relative to a range/session start or end, or minutes before news; per weekday, own MP3/WAV.
 - Economic news from the Forex Factory weekly feed, filtered by currency and impact, cached on disk.
-- Optional backup news source: a MetaTrader 5 service (`mt5/AysaCalendarExport.mq5`, compiled `.ex5` included).
+- Backup news source when Forex Factory fails: the free biquote.io calendar, with impact ratings taken from the last
+  Forex Factory copy where the same release is listed.
 - DST warning one week ahead; closed market (Fri 17:00 → Sun 17:00 New York) shown in grey.
 - Mini mode (slim always-on-top strip), tray / menu-bar icon, start with Windows / at login, settings export/import.
 
@@ -67,8 +68,6 @@ done
 python3 packaging/mac/package_mac.py X.Y.Z publish/osx-arm64 publish/osx-x64 AysaSessionTracker-X.Y.Z-macos-universal.zip
 ```
 
-The MT5 service `mt5/AysaCalendarExport.mq5` is compiled with MetaEditor (F7); the `.ex5` next to it is that build.
-
 `tools/Snapshot` renders every window to PNG headless: `dotnet run --project tools/Snapshot -- snapshots`.
 
 ## Layout
@@ -77,14 +76,16 @@ The MT5 service `mt5/AysaCalendarExport.mq5` is compiled with MetaEditor (F7); t
   countdowns, alarm scheduling, DST warnings, news feed and cache, settings JSON, update check).
 - `src/Aysa.SessionTracker.App`: Avalonia 12 UI and the platform services (audio, tray, auto start).
 - `tests/Aysa.SessionTracker.Core.Tests`: xUnit tests (DST edges, midnight-crossing windows, weekend, alarms).
-- `mt5/`: MetaTrader 5 calendar export service. `packaging/`: user readmes and the macOS packaging script.
+- `packaging/`: user readmes and the macOS packaging script.
 
 ## Notes
 
 - News comes from `nfs.faireconomy.media/ff_calendar_thisweek.json`, Forex Factory's public weekly feed. It is not an
-  official API and may stop without notice. This project is not affiliated with Forex Factory or MetaQuotes.
+  official API and may stop without notice. When it fails, the app uses `biquote.io/api/calendar` (free, no key; its
+  terms allow use in desktop apps, without any service guarantee). This project is not affiliated with Forex Factory,
+  biquote or MetaQuotes.
 - The app checks `https://aysatrade.ir/downloads/session-tracker/version.json` for updates (every 6 hours and with
-  Help → Check for updates). Apart from that and the news feed, the app sends nothing anywhere.
+  Help → Check for updates). Apart from that and the two news feeds, the app sends nothing anywhere.
 - Not trading advice. Check times and news against the original source before you trade.
 
 ## Bugs and contributions

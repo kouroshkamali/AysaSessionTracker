@@ -55,7 +55,5 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     add(os.path.join(repo, "packaging", "README-mac.txt"), "README.txt", 0o644)
     for f in ("LICENSE", "THIRD-PARTY-NOTICES.txt"):
         add(os.path.join(repo, f), f, 0o644)
-    for f in ("AysaCalendarExport.ex5", "AysaCalendarExport.mq5"):
-        add(os.path.join(repo, "mt5", f), "mt5/" + f, 0o644)
 shutil.rmtree(work)
 print(out, os.path.getsize(out))

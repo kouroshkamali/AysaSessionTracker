@@ -136,60 +136,121 @@ public class AlarmAndNewsTests
         Directory.Delete(dir, true);
     }
 
+    // Shape of biquote.io's /api/calendar (trimmed). Feed above (FF) covers Tue 16 Dec 2026.
+    private const string Backup = """
+        [
+        {"eventId":"a:1","time":"2026-12-16T16:00:00Z","countryCode":"US","currency":"USD","name":"Crude Oil Stocks Change","importance":"high","type":"indicator","unit":"currency","multiplier":"millions","actual":null,"forecast":-1.2,"previous":2.5,"revisedPrevious":null,"timeMode":"exact","sourceUrl":"https://www.eia.gov"},
+        {"eventId":"a:2","time":"2026-12-18T13:30:00Z","countryCode":"US","currency":"USD","name":"Nonfarm Payrolls","importance":"high","type":"indicator","unit":"none","multiplier":"thousands","actual":null,"forecast":150,"previous":227,"revisedPrevious":null,"timeMode":"exact","sourceUrl":"javascript:alert(1)"},
+        {"eventId":"a:3","time":"2026-12-18T00:00:00Z","countryCode":"US","currency":"USD","name":"Tentative Thing","importance":"high","type":"indicator","timeMode":"tentative"},
+        {"eventId":"a:4","time":"2026-12-25T00:00:00Z","countryCode":"US","currency":"USD","name":"Christmas Day","importance":"none","type":"holiday","timeMode":"date"},
+        {"eventId":"a:5","time":"2026-12-17T10:00:00Z","countryCode":"DE","currency":"EUR","name":"German ZEW Economic Sentiment","importance":"medium","type":"indicator","unit":"none","multiplier":"none","actual":45.8,"forecast":40,"previous":39.3,"revisedPrevious":38.9,"timeMode":"exact"}
+        ]
+        """;
+
     [Fact]
-    public async Task News_service_switches_to_mt5_file_when_ff_fails_and_back()
+    public void Biquote_feed_parses_values_and_skips_placeholder_times()
+    {
+        var events = BiquoteFeed.Parse(Backup);
+        Assert.Equal(4, events.Count); // tentative row skipped
+        var zew = events.Single(e => e.Currency == "EUR");
+        Assert.Equal(Impact.Medium, zew.Impact);
+        Assert.Equal("45.8", zew.Actual);
+        Assert.Equal("38.9", zew.Revised);
+        Assert.Equal("DE", zew.CountryCode);
+        var nfp = events.Single(e => e.Title == "Nonfarm Payrolls");
+        Assert.Equal("150K", nfp.Forecast);
+        Assert.Null(nfp.SourceUrl); // non-http link dropped
+        Assert.Equal("-1.2M", events.Single(e => e.Title.StartsWith("Crude")).Forecast);
+        Assert.Equal(Impact.Holiday, events.Single(e => e.Title == "Christmas Day").Impact);
+        Assert.Contains("from=2026-12-15&to=2026-12-24&countries=US,EU,GB,JP,AU,NZ,CA,CH,CN",
+            BiquoteFeed.UrlFor(new DateTimeOffset(2026, 12, 16, 23, 0, 0, TimeSpan.Zero)));
+    }
+
+    [Fact]
+    public void Backup_merge_takes_forex_factory_impact_and_demotes_unlisted_events()
+    {
+        var t = new DateTimeOffset(2026, 12, 23, 13, 30, 0, TimeSpan.Zero);
+        NewsEvent E(string title, Impact i, DateTimeOffset? at = null, string cur = "USD") => new(title, cur, at ?? t, i, null, null);
+        var ff = new[]
+        {
+            E("Core PCE Price Index m/m", Impact.High), E("Final GDP q/q", Impact.High), E("Final GDP Price Index q/q", Impact.Medium),
+            E("Unemployment Claims", Impact.Medium, t.AddDays(1)),
+        };
+        var backup = new[]
+        {
+            E("Core PCE Price Index m/m", Impact.High), E("PCE Price Index m/m", Impact.Medium), E("GDP q/q", Impact.High),
+            E("GDP Sales q/q", Impact.High), E("GDP Price Index q/q", Impact.Low), E("Real PCE q/q", Impact.Medium),
+            E("Initial Jobless Claims", Impact.High, t.AddDays(1)), E("Continuing Jobless Claims", Impact.Medium, t.AddDays(1)),
+            E("Retail Sales m/m", Impact.High, t.AddDays(10)), // a day the FF copy does not cover
+            E("Core PCE Price Index m/m", Impact.Low, cur: "CAD"),
+        };
+        var r = BackupMerge.Apply(backup, ff).ToDictionary(e => (e.Currency, e.Title, e.TimeUtc), e => e.Impact);
+        Assert.Equal(Impact.High, r[("USD", "Core PCE Price Index m/m", t)]);
+        Assert.Equal(Impact.Low, r[("USD", "PCE Price Index m/m", t)]);           // FF lists only the core figure
+        Assert.Equal(Impact.High, r[("USD", "Final GDP q/q", t)]);                // renamed to FF's title
+        Assert.Equal(Impact.Low, r[("USD", "GDP Sales q/q", t)]);
+        Assert.Equal(Impact.Medium, r[("USD", "Final GDP Price Index q/q", t)]);
+        Assert.Equal(Impact.Low, r[("USD", "Real PCE q/q", t)]);
+        Assert.Equal(Impact.Medium, r[("USD", "Unemployment Claims", t.AddDays(1))]); // shared word, tie to the backup's higher rating
+        Assert.Equal(Impact.Low, r[("USD", "Continuing Jobless Claims", t.AddDays(1))]);
+        Assert.Equal(Impact.High, r[("USD", "Retail Sales m/m", t.AddDays(10))]);   // backup's own rating
+        Assert.Equal(Impact.Low, r[("CAD", "Core PCE Price Index m/m", t)]);        // other currency never matches
+        Assert.Same(backup, BackupMerge.Apply(backup, []));
+    }
+
+    [Fact]
+    public async Task News_service_uses_backup_when_ff_fails_and_switches_back()
     {
         var dir = Path.Combine(Path.GetTempPath(), "aysa-test-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        var mt5 = Path.Combine(dir, "AysaCalendar.json");
-        var now = new DateTimeOffset(2026, 12, 16, 12, 0, 0, TimeSpan.Zero);
-        var time = new FakeTime(now);
-        // Same shape the MQL5 expert writes: UTC dates, UTF-8.
-        File.WriteAllText(mt5, """
-            [
-            {"title":"Nonfarm Payrolls","country":"USD","date":"2026-12-18T13:30:00+00:00","impact":"High","forecast":"150K","previous":"227K"},
-            {"title":"Fed Chair Speech","country":"USD","date":"2026-12-17T18:00:00+00:00","impact":"Medium","forecast":"","previous":""}
-            ]
-            """);
-        File.SetLastWriteTimeUtc(mt5, now.UtcDateTime.AddMinutes(-5));
-        var settings = new NewsSettings { Mt5FilePath = mt5 };
-        var handler = new StubHandler { Body = Feed, Fail = true };
-        var svc = new NewsService(new HttpClient(handler), Path.Combine(dir, "cache.json"), time) { Settings = () => settings };
-
+        var cache = Path.Combine(dir, "cache.json");
+        var time = new FakeTime(new DateTimeOffset(2026, 12, 16, 12, 0, 0, TimeSpan.Zero));
+        var settings = new NewsSettings();
+        var handler = new StubHandler { Body = Feed, BackupBody = Backup };
+        var svc = new NewsService(new HttpClient(handler), cache, time) { Settings = () => settings };
         Assert.True(await svc.RefreshAsync());
+        Assert.Equal(NewsSource.ForexFactory, svc.Source);
+        Assert.Equal(1, handler.Calls);
+
+        handler.FailFf = true;
+        time.Now += TimeSpan.FromMinutes(11);
+        Assert.True(await svc.RefreshAsync(force: true));
         Assert.Equal(FeedStatus.Offline, svc.Status);
-        Assert.Equal(NewsSource.MetaTrader5, svc.Source);
-        Assert.Equal(2, svc.Events.Count);
-        Assert.Equal(new DateTimeOffset(2026, 12, 17, 18, 0, 0, TimeSpan.Zero), svc.Events[0].TimeUtc);
-
-        handler.Fail = false;
-        time.Now += TimeSpan.FromMinutes(11);
-        Assert.True(await svc.RefreshAsync(force: true));
-        Assert.Equal(NewsSource.ForexFactory, svc.Source);
+        Assert.Equal(NewsSource.Biquote, svc.Source);
         Assert.Equal(4, svc.Events.Count);
+        Assert.Equal(time.Now, svc.BackupUpdatedUtc);
+        // FF covers Tue 16 Dec but lists no crude-oil release at 16:00 UTC: the backup's "high" becomes Low there.
+        Assert.Equal(Impact.Low, svc.Events.Single(e => e.Title.StartsWith("Crude")).Impact);
 
-        // Stale file (MT5 closed for more than a day) is not used.
-        handler.Fail = true;
-        time.Now += TimeSpan.FromDays(2);
-        Assert.True(await svc.RefreshAsync(force: true));
+        // Backup down too: the last events stay.
+        handler.FailBackup = true;
+        time.Now += TimeSpan.FromMinutes(16);
+        Assert.True(await svc.RefreshAsync());
+        Assert.Equal(4, svc.Events.Count);
+        Assert.Equal(NewsSource.Biquote, svc.Source);
+
+        handler.FailFf = handler.FailBackup = false;
+        time.Now += TimeSpan.FromMinutes(16);
+        Assert.True(await svc.RefreshAsync());
         Assert.Equal(NewsSource.ForexFactory, svc.Source);
+        Assert.Equal(FeedStatus.Ok, svc.Status);
+        Assert.Null(svc.BackupUpdatedUtc);
 
-        // Backup switched off: no MT5 even with a fresh file.
-        File.SetLastWriteTimeUtc(mt5, time.Now.UtcDateTime);
-        settings.Mt5Backup = false;
-        time.Now += TimeSpan.FromMinutes(11);
-        await svc.RefreshAsync(force: true);
-        Assert.Equal(NewsSource.ForexFactory, svc.Source);
-
-        // MT5 only: never calls Forex Factory.
-        settings.Mt5Only = true;
+        // Backup switched off: only Forex Factory is asked.
+        settings.UseBackup = false;
+        handler.FailFf = true;
         handler.Calls = 0;
         time.Now += TimeSpan.FromMinutes(11);
         Assert.True(await svc.RefreshAsync(force: true));
-        Assert.Equal(0, handler.Calls);
-        Assert.Equal(FeedStatus.Ok, svc.Status);
-        Assert.Equal(NewsSource.MetaTrader5, svc.Source);
+        Assert.Equal(1, handler.Calls);
+        Assert.Equal(NewsSource.ForexFactory, svc.Source);
         Directory.Delete(dir, true);
+    }
+
+    [Fact]
+    public void Old_mt5_settings_are_ignored()
+    {
+        var s = SettingsStore.Deserialize("{\"news\":{\"mt5Backup\":false,\"mt5Only\":true,\"mt5FilePath\":\"C:\\\\x.json\"}}");
+        Assert.True(s.News.UseBackup);
     }
 
     [Fact]
@@ -219,13 +280,18 @@ public class AlarmAndNewsTests
     private sealed class StubHandler : HttpMessageHandler
     {
         public string Body { get; set; } = "[]";
+        public string BackupBody { get; set; } = "[]";
+        /// <summary>Fails every request (Forex Factory and backup).</summary>
         public bool Fail { get; set; }
+        public bool FailFf { get; set; }
+        public bool FailBackup { get; set; }
         public int Calls { get; set; }
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Calls++;
-            if (Fail) throw new HttpRequestException("offline");
-            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(Body) });
+            var backup = request.RequestUri!.Host == BiquoteFeed.Host;
+            if (Fail || (backup ? FailBackup : FailFf)) throw new HttpRequestException("offline");
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(backup ? BackupBody : Body) });
         }
     }
 }

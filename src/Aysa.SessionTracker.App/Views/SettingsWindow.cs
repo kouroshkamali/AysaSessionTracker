@@ -494,34 +494,24 @@ public sealed class SettingsWindow : Window
             Field("Currencies", currencies),
             Field("Impact", impacts)));
 
-        // Backup source: MetaTrader 5
-        var mt5Path = n.Mt5FilePath is { Length: > 0 } cp ? cp : NewsService.DefaultMt5Path();
-        var mt5State = File.Exists(mt5Path)
-            ? $"File found · written {TimeZones.ToZone(new DateTimeOffset(File.GetLastWriteTimeUtc(mt5Path), TimeSpan.Zero), _s.HomeClock.ZoneId):ddd d MMM HH:mm}"
-            : "File not found yet: start the AysaCalendarExport service in MT5 (see README).";
-        var pathBox = Text(n.Mt5FilePath ?? "", v => n.Mt5FilePath = string.IsNullOrWhiteSpace(v) ? null : v.Trim(), 420, NewsService.DefaultMt5Path());
+        // Backup source: biquote.io
         p.Children.Add(Section(
-            T("Backup source: MetaTrader 5 calendar", 14, FontWeight.SemiBold),
-            new TextBlock { Text = "The AysaCalendarExport service for MT5 (AysaCalendarExport.mq5 in the download; steps in README.txt) writes your broker's economic calendar to a file every 10 minutes. When Forex Factory cannot be reached, the app switches to that file by itself and back again when Forex Factory returns.", FontSize = 12, Foreground = B(Muted), TextWrapping = TextWrapping.Wrap },
-            SettingRow("Use MetaTrader 5 when Forex Factory fails", null, Switch(n.Mt5Backup, v => n.Mt5Backup = v)),
-            SettingRow("Use only MetaTrader 5", "Never contact Forex Factory. Use this if the feed is blocked or broken for a long time.", Switch(n.Mt5Only, v => n.Mt5Only = v)),
-            Field("Calendar file (leave empty for MetaTrader's common Files folder)", pathBox),
-            T(mt5State, 12, color: File.Exists(mt5Path) ? Text2 : Warn)));
+            T("Backup source: biquote.io calendar", 14, FontWeight.SemiBold),
+            new TextBlock { Text = "When Forex Factory cannot be reached, the app loads the free biquote.io economic calendar by itself and switches back when Forex Factory returns. biquote rates impact differently, so events that the last Forex Factory copy also lists keep Forex Factory's name, impact and forecast; other events on those days count as Low.", FontSize = 12, Foreground = B(Muted), TextWrapping = TextWrapping.Wrap },
+            SettingRow("Use biquote.io when Forex Factory fails", null, Switch(n.UseBackup, v => n.UseBackup = v))));
 
         var svc = _host.News;
         var home = _s.HomeClock;
         var status = svc.Status switch
         {
-            FeedStatus.Ok when svc.Source == NewsSource.MetaTrader5 => $"MetaTrader 5 calendar · file written {TimeZones.ToZone(svc.Mt5UpdatedUtc!.Value, home.ZoneId):ddd HH:mm} · {svc.Events.Count} events",
-            FeedStatus.Offline when svc.Source == NewsSource.MetaTrader5 => $"Connection to Forex Factory lost · using MetaTrader 5 calendar (file written {TimeZones.ToZone(svc.Mt5UpdatedUtc!.Value, home.ZoneId):ddd HH:mm})",
-            FeedStatus.Offline when _s.News.Mt5Only => "MetaTrader 5 calendar file missing or older than 26 hours",
+            FeedStatus.Offline when svc.Source == NewsSource.Biquote && svc.BackupUpdatedUtc is { } bt => $"Connection to Forex Factory lost · using backup calendar ({BiquoteFeed.Host}, updated {TimeZones.ToZone(bt, home.ZoneId):ddd HH:mm}) · {svc.Events.Count} events",
             FeedStatus.Ok => $"Connected · updated {TimeZones.ToZone(svc.LastSuccessUtc!.Value, home.ZoneId):ddd HH:mm} · {svc.Events.Count} events this week",
             FeedStatus.Offline => "Connection to Forex Factory lost" + (svc.LastSuccessUtc is { } t ? $" · showing data from {TimeZones.ToZone(t, home.ZoneId):ddd HH:mm}" : ""),
             _ => svc.LastSuccessUtc is { } t2 ? $"Cached data from {TimeZones.ToZone(t2, home.ZoneId):ddd HH:mm}" : "Not loaded yet",
         };
         p.Children.Add(Section(
             T("Feed", 14, FontWeight.SemiBold),
-            T(status, 13, color: svc.Status == FeedStatus.Offline ? Warn : Text2),
+            new TextBlock { Text = status, FontSize = 13, Foreground = B(svc.Status == FeedStatus.Offline ? Warn : Text2), TextWrapping = TextWrapping.Wrap },
             new TextBlock { Text = "Refreshes every 2 hours and never more than once per 10 minutes. If Forex Factory is not reachable from your connection (for example without a VPN), the last saved events stay visible and news alarms keep using them.", FontSize = 12, Foreground = B(Muted), TextWrapping = TextWrapping.Wrap },
             SecondaryButton("Refresh now", async () => { await svc.RefreshAsync(force: true); Navigate("news"); })));
         return p;

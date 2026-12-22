@@ -46,6 +46,7 @@ public sealed class AppHost
     public MiniWindow? Mini { get; private set; }
     private SettingsWindow? _settingsWindow;
     private HelpWindow? _helpWindow;
+    private NewsDetailWindow? _newsWindow;
     private readonly List<AlarmWindow> _ringing = [];
 
     public event Action<DateTimeOffset>? Tick;
@@ -134,8 +135,6 @@ public sealed class AppHost
         if (minute != _lastMinute)
         {
             _lastMinute = minute;
-            // While the MT5 backup is in use, pick up each new export of the file.
-            if (News.Source == NewsSource.MetaTrader5) News.TryLoadMt5(onlyIfChanged: true);
             CheckUpdatesIfDue();
         }
         Tick?.Invoke(now);
@@ -328,6 +327,7 @@ public sealed class AppHost
                 h.Close();
                 ShowHelp();
             }
+            _newsWindow?.Close();
         }
         finally { _rebuilding = false; }
     }
@@ -402,6 +402,17 @@ public sealed class AppHost
             if (_settingsWindow.WindowState == WindowState.Minimized) _settingsWindow.WindowState = WindowState.Normal;
             _settingsWindow.Activate();
         }
+    }
+
+    /// <summary>Details window for clicked news (one row, or all timeline dots at one time). Only one is open at a time.</summary>
+    public void ShowNewsDetails(IReadOnlyList<Core.News.NewsEvent> events)
+    {
+        if (events.Count == 0) return;
+        _newsWindow?.Close();
+        var w = _newsWindow = new NewsDetailWindow(this, events);
+        w.Closed += (_, _) => { if (_newsWindow == w) _newsWindow = null; };
+        if (Anchor is { } owner) w.Show(owner);
+        else { w.WindowStartupLocation = WindowStartupLocation.CenterScreen; w.Show(); }
     }
 
     public void ShowHelp() => ShowHelp(checkUpdates: false);

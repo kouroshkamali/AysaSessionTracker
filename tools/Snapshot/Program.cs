@@ -47,7 +47,7 @@ var Theme = (Environment.GetEnvironmentVariable("SNAP_THEME") ?? "").ToLowerInva
     _ => Aysa.SessionTracker.Core.Model.AppTheme.Dark,
 };
 
-void Shot(string name, DateTimeOffset now, Func<AppHost, Window> make, double w, double h, bool offline = false)
+void Shot(string name, DateTimeOffset now, Func<AppHost, Window> make, double w, double h, bool offline = false, bool backup = false)
 {
     var folder = Path.Combine(Path.GetTempPath(), "aysa-snap-" + Guid.NewGuid().ToString("N"));
     Directory.CreateDirectory(folder);
@@ -60,6 +60,12 @@ void Shot(string name, DateTimeOffset now, Func<AppHost, Window> make, double w,
     host.ReapplyTheme();
     if (offline) typeof(Aysa.SessionTracker.Core.News.NewsService).GetProperty("Status")!.SetValue(host.News, Aysa.SessionTracker.Core.News.FeedStatus.Offline);
     else typeof(Aysa.SessionTracker.Core.News.NewsService).GetProperty("Status")!.SetValue(host.News, Aysa.SessionTracker.Core.News.FeedStatus.Ok);
+    if (backup)
+    {
+        // Forex Factory down, biquote.io in use (same sample events, loaded 4 minutes ago).
+        typeof(Aysa.SessionTracker.Core.News.NewsService).GetProperty("Source")!.SetValue(host.News, Aysa.SessionTracker.Core.News.NewsSource.Biquote);
+        typeof(Aysa.SessionTracker.Core.News.NewsService).GetProperty("BackupUpdatedUtc")!.SetValue(host.News, (DateTimeOffset?)now.AddMinutes(-4));
+    }
     var win = make(host);
     win.Width = w; win.Height = h;
     win.Show();
@@ -92,6 +98,8 @@ Shot("main-withdrawn", weekday, h =>
 }, 1080, 853);
 Shot("main-narrow", weekday, h => new MainWindow(h) { Topmost = true }, 560, 1300);
 Shot("main-closed-offline", saturday, h => new MainWindow(h), 1080, 900, offline: true);
+Shot("main-backup", weekday, h => new MainWindow(h), 1080, 853, offline: true, backup: true);
+Shot("settings-news-backup", weekday, h => new SettingsWindow(h, "news"), 880, 1300, offline: true, backup: true);
 Shot("mini", weekday, h => new MiniWindow(h), 1080, 64);
 AppHost.PreviewAlarmSounding = true;
 Shot("main-alarm", weekday, h => new MainWindow(h), 1080, 853);
@@ -105,6 +113,14 @@ if (Environment.GetEnvironmentVariable("SNAP_ALARM") == "1")
 var noRange = TimeZones.FromLocal(new DateOnly(2026, 12, 16), new TimeOnly(20, 42, 8), TimeZones.Tehran);
 Shot("main-wide-norange", noRange, h => new MainWindow(h), 1080, 853);
 Shot("mini-norange", noRange, h => new MiniWindow(h), 1080, 64);
+// News details: one upcoming event, two events at the same time (timeline dots), and a released one with an actual number
+// (only a future source gives actuals; the Forex Factory feed has none).
+IReadOnlyList<Aysa.SessionTracker.Core.News.NewsEvent> Ev(AppHost h, params string[] titles) =>
+    titles.Select(t => h.News.Events.First(e => e.Title == t)).ToList();
+Shot("news-detail", weekday, h => new NewsDetailWindow(h, Ev(h, "Retail Sales m/m")), 460, 420);
+Shot("news-detail-two", weekday.AddDays(1).AddHours(-1), h => new NewsDetailWindow(h, Ev(h, "Unemployment Claims", "Philly Fed Manufacturing Index")), 460, 640);
+Shot("news-detail-actual", weekday.AddDays(2).AddHours(-1), h => new NewsDetailWindow(h,
+    [Ev(h, "Core PCE Price Index m/m")[0] with { Forecast = "0.2%", Previous = "0.3%", Actual = "0.3%", Revised = "0.2%", SourceUrl = "https://www.bea.gov/" }]), 460, 460);
 Shot("help", weekday, h => new HelpWindow(h), 760, 1500);
 foreach (var page in new[] { "general", "clocks", "ranges", "alarms", "news" })
     Shot("settings-" + page, weekday, h => new SettingsWindow(h, page), 880, 1300);
